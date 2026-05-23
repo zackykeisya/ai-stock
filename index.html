@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Multi-Asset Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #090c14;
+    --bg-card: #0d1120;
+    --bg-panel: #111827;
+    --border: #1e2d45;
+    --border-glow: #1e4d8c;
+    --accent: #0ea5e9;
+    --accent2: #38bdf8;
+    --accent-green: #22c55e;
+    --accent-red: #ef4444;
+    --accent-yellow: #f59e0b;
+    --accent-purple: #a78bfa;
+    --accent-orange: #fb923c;
+    --text-primary: #e2e8f0;
+    --text-secondary: #64748b;
+    --text-muted: #334155;
+    --grid-line: rgba(30, 45, 69, 0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; top: -20%; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 400px;
+    background: radial-gradient(ellipse, rgba(14, 165, 233, 0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .relative-z { position: relative; z-index: 1; }
+
+  /* ========== GATE ========== */
+  #gate {
+    position: fixed; inset: 0; z-index: 100;
+    background: var(--bg-deep);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+  }
+
+  #gate::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .gate-card {
+    position: relative; z-index: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 48px;
+    width: min(480px, 90vw);
+    box-shadow: 0 0 80px rgba(14, 165, 233, 0.06), 0 25px 60px rgba(0,0,0,0.5);
+  }
+
+  .logo-mark {
+    width: 52px; height: 52px;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 24px;
+    box-shadow: 0 0 30px rgba(14,165,233,0.3);
+  }
+
+  .gate-title {
+    font-size: 1.75rem; font-weight: 800;
+    background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.2; margin-bottom: 8px;
+  }
+
+  .gate-subtitle {
+    color: var(--text-secondary); font-size: 0.875rem;
+    margin-bottom: 32px; line-height: 1.6;
+  }
+
+  .input-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 8px; display: block;
+  }
+
+  .api-input {
+    width: 100%;
+    background: rgba(14, 165, 233, 0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem; color: var(--text-primary);
+    outline: none; transition: all 0.2s;
+  }
+
+  .api-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(14,165,233,0.1);
+    background: rgba(14,165,233,0.06);
+  }
+
+  .api-input::placeholder { color: var(--text-muted); }
+
+  .example-key { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--text-muted); margin-top: 8px; }
+
+  .btn-primary {
+    width: 100%; margin-top: 24px;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    border: none; border-radius: 8px; padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 0.9rem;
+    color: white; cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  }
+
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(14,165,233,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+
+  /* ========== DASHBOARD ========== */
+  #dashboard { display: none; min-height: 100vh; }
+  #dashboard.active { display: block; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(9, 12, 20, 0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; }
+
+  .brand-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .brand-name {
+    font-weight: 800; font-size: 1rem;
+    background: linear-gradient(90deg, #e2e8f0, #94a3b8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; letter-spacing: 0.02em;
+  }
+
+  .live-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; color: var(--accent-green);
+    background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3);
+    border-radius: 4px; padding: 2px 8px;
+    display: flex; align-items: center; gap: 5px;
+  }
+
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent-green);
+    animation: pulse-dot 2s infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .btn-logout {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; color: var(--text-secondary);
+    background: transparent; border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  }
+
+  .btn-logout:hover { color: var(--accent-red); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.05); }
+
+  /* ========== TABS ========== */
+  .tabs-wrapper {
+    padding: 24px 24px 0;
+    display: flex; gap: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    font-weight: 700; font-size: 0.85rem;
+    background: transparent; border: none; border-radius: 8px 8px 0 0;
+    color: var(--text-secondary); cursor: pointer;
+    transition: all 0.2s; position: relative; letter-spacing: 0.03em;
+  }
+
+  .tab-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.03); }
+
+  .tab-btn.active { color: var(--accent); background: rgba(14,165,233,0.06); }
+
+  .tab-btn.active::after {
+    content: '';
+    position: absolute; bottom: -1px; left: 0; right: 0;
+    height: 2px; background: var(--accent);
+    border-radius: 2px 2px 0 0; box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* ========== ASSET TYPE SELECTOR ========== */
+  .asset-type-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 8px; margin-bottom: 16px;
+  }
+
+  @media (max-width: 600px) {
+    .asset-type-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .asset-type-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 10px 8px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 9px; cursor: pointer;
+    transition: all 0.2s; text-align: center;
+  }
+
+  .asset-type-btn:hover { border-color: var(--accent); background: rgba(14,165,233,0.05); }
+
+  .asset-type-btn.active {
+    border-color: var(--asset-color, var(--accent));
+    background: rgba(var(--asset-rgb, 14,165,233), 0.08);
+    box-shadow: 0 0 0 1px var(--asset-color, var(--accent));
+  }
+
+  .asset-type-icon { font-size: 1.3rem; }
+
+  .asset-type-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text-secondary);
+    line-height: 1.3;
+  }
+
+  .asset-type-btn.active .asset-type-label { color: var(--asset-color, var(--accent)); }
+
+  /* ========== LAYOUT ========== */
+  .main-content { padding: 24px; max-width: 1200px; margin: 0 auto; }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+    .topbar { padding: 0 16px; }
+    .gate-card { padding: 32px 24px; }
+    .tabs-wrapper { padding: 16px 16px 0; overflow-x: auto; }
+    .tab-btn { white-space: nowrap; font-size: 0.78rem; padding: 8px 14px; }
+  }
+
+  /* ========== CARDS ========== */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; transition: border-color 0.3s;
+  }
+
+  .card:hover { border-color: var(--border-glow); }
+
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+  }
+
+  .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ========== FORM ========== */
+  .form-group { margin-bottom: 16px; }
+
+  .form-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-secondary);
+    margin-bottom: 6px; display: block;
+  }
+
+  .form-input, .form-select {
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px;
+    font-family: 'Syne', sans-serif; font-size: 0.875rem;
+    color: var(--text-primary); outline: none; transition: all 0.2s;
+  }
+
+  .form-input:focus, .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(14,165,233,0.08);
+    background: rgba(14,165,233,0.03);
+  }
+
+  .form-input::placeholder { color: var(--text-muted); }
+
+  .form-select {
+    appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    background-color: rgba(255,255,255,0.03);
+  }
+
+  .form-select option { background: var(--bg-panel); }
+
+  .btn-analyze {
+    width: 100%;
+    background: linear-gradient(135deg, #0ea5e9, #0369a1);
+    border: none; border-radius: 8px; padding: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 0.9rem;
+    color: white; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .btn-analyze:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(14,165,233,0.3); }
+  .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ========== RESULT PANEL ========== */
+  .result-panel {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+
+  .result-header {
+    padding: 14px 20px;
+    background: rgba(14,165,233,0.05);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .result-header-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--accent);
+  }
+
+  .result-body { padding: 20px; }
+
+  .placeholder-state {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 48px 24px; text-align: center; color: var(--text-muted);
+  }
+
+  .placeholder-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.5; }
+  .placeholder-text { font-size: 0.8rem; line-height: 1.6; }
+
+  /* ========== SENTIMENT TAGS ========== */
+  .sentiment-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 100px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em;
+  }
+
+  .sentiment-bullish { background: rgba(34,197,94,0.1); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+  .sentiment-bearish { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+  .sentiment-neutral { background: rgba(245,158,11,0.1); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+
+  .score-bar-wrap { margin: 16px 0; }
+  .score-label {
+    display: flex; justify-content: space-between;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; margin-bottom: 6px; color: var(--text-secondary);
+  }
+  .score-value { color: var(--accent); font-weight: 700; }
+
+  .score-bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .score-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #0369a1, #0ea5e9);
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 8px rgba(14,165,233,0.5);
+  }
+
+  /* ========== CHART UPLOAD ========== */
+  .drop-zone {
+    border: 2px dashed var(--border); border-radius: 12px;
+    padding: 40px 24px; text-align: center; transition: all 0.3s;
+    cursor: pointer; background: rgba(14,165,233,0.02); position: relative;
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent); background: rgba(14,165,233,0.06);
+    box-shadow: inset 0 0 30px rgba(14,165,233,0.04);
+  }
+
+  .drop-icon { font-size: 2.5rem; margin-bottom: 12px; }
+  .drop-text { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6; }
+  .drop-accent { color: var(--accent); font-weight: 700; }
+
+  #fileInput { display: none; }
+
+  .preview-wrap {
+    margin-top: 16px; position: relative; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .preview-wrap img { width: 100%; max-height: 280px; object-fit: contain; background: #000; display: block; }
+
+  .preview-remove {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(239,68,68,0.9); border: none; border-radius: 6px;
+    padding: 4px 10px; font-size: 0.75rem; color: white; cursor: pointer; font-weight: 700;
+  }
+
+  /* ========== SPINNER ========== */
+  .spinner-wrap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 48px 24px; gap: 16px;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .spinner-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem; color: var(--text-secondary);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .error-box {
+    background: rgba(239,68,68,0.07); border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 10px; padding: 16px;
+    font-size: 0.8rem; color: #fca5a5; line-height: 1.6;
+  }
+
+  /* ========== SECTION HEADER ========== */
+  .section-header { margin-bottom: 20px; }
+  .section-title {
+    font-size: 1.2rem; font-weight: 800;
+    background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 4px;
+  }
+  .section-desc { font-size: 0.8rem; color: var(--text-secondary); }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeInUp 0.4s ease; }
+
+  /* ========== ASSET TYPE THEME COLORS ========== */
+  .asset-stock-id    { --asset-color: #0ea5e9; --asset-rgb: 14,165,233; }
+  .asset-stock-us    { --asset-color: #38bdf8; --asset-rgb: 56,189,248; }
+  .asset-crypto      { --asset-color: #a78bfa; --asset-rgb: 167,139,250; }
+  .asset-commodity   { --asset-color: #f59e0b; --asset-rgb: 245,158,11; }
+</style>
+</head>
+<body>
+
+<!-- ===== API KEY GATE ===== -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="logo-mark">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+        <polyline points="16 7 22 7 22 13"></polyline>
+      </svg>
+    </div>
+    <div class="gate-title">AI Multi-Asset<br>Predictor</div>
+    <div class="gate-subtitle">Analisis Saham, Crypto & Komoditas berbasis AI + Google Search real-time. Masukkan Gemini API Key untuk memulai.</div>
+
+    <label class="input-label">Gemini API Key</label>
+    <input type="password" id="apiKeyInput" class="api-input" placeholder="Masukkan API Key Anda..." autocomplete="off">
+    <div class="example-key">Contoh: AIzaSyC2O9-ji0Mu8-SWJPUtHHKY6oGuLFIVp6g</div>
+
+    <div id="gateError" style="display:none; margin-top:12px; color:#fca5a5; font-size:0.78rem;"></div>
+
+    <button class="btn-primary" onclick="saveApiKey()">
+      🔓 &nbsp;Simpan & Masuk ke Dashboard
+    </button>
+
+    <div style="margin-top:20px; padding-top:20px; border-top:1px solid var(--border); font-size:0.73rem; color:var(--text-muted); line-height:1.6;">
+      🔒 API Key hanya tersimpan di browser Anda (localStorage). Tidak dikirim ke server manapun selain Google Gemini.
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN DASHBOARD ===== -->
+<div id="dashboard">
+  <div class="topbar relative-z">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+          <polyline points="16 7 22 7 22 13"></polyline>
+        </svg>
+      </div>
+      <span class="brand-name">AI MULTI-ASSET PREDICTOR</span>
+      <div class="live-badge"><span class="live-dot"></span> LIVE</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-muted);">Gemini 2.5 Flash</span>
+      <button class="btn-logout" onclick="logout()">⎋ Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs-wrapper relative-z">
+    <button class="tab-btn active" id="tab1Btn" onclick="switchTab(1)">
+      <span>📊</span> AI Multi-Asset Predictor
+    </button>
+    <button class="tab-btn" id="tab2Btn" onclick="switchTab(2)">
+      <span>🖼️</span> AI Chart Reading
+    </button>
+  </div>
+
+  <div class="main-content relative-z">
+
+    <!-- ===== TAB 1: MULTI-ASSET PREDICTOR ===== -->
+    <div class="tab-pane active" id="tabPane1">
+      <div class="section-header">
+        <div class="section-title">AI Multi-Asset Predictor (Saham, Crypto, Emas & Komoditas)</div>
+        <div class="section-desc">AI browsing internet real-time untuk mencari berita, data fundamental, sentimen pasar, dan analisis teknikal aset yang Anda pilih.</div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:rgba(14,165,233,0.05); border:1px solid rgba(14,165,233,0.15); border-radius:10px; margin-bottom:20px;">
+        <div style="font-size:1.2rem; flex-shrink:0;">🌐</div>
+        <div>
+          <div style="font-size:0.78rem; font-weight:700; color:var(--accent); margin-bottom:2px;">Google Search Grounding Aktif</div>
+          <div style="font-size:0.73rem; color:var(--text-secondary); line-height:1.5;">AI menggunakan akses internet real-time via Google Search untuk mencari berita terkini, data on-chain, laporan keuangan, dan sentimen pasar global secara otomatis.</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Input Panel -->
+        <div>
+          <div class="card">
+            <div class="card-title">🔍 Input Aset</div>
+
+            <!-- Asset Type Selector -->
+            <div class="form-group">
+              <label class="form-label">Pilih Jenis Aset</label>
+              <div class="asset-type-grid">
+                <button class="asset-type-btn asset-stock-id active" id="assetBtn-stock-id" onclick="selectAssetType('stock-id')">
+                  <span class="asset-type-icon">🇮🇩</span>
+                  <span class="asset-type-label">Saham<br>Indonesia</span>
+                </button>
+                <button class="asset-type-btn asset-stock-us" id="assetBtn-stock-us" onclick="selectAssetType('stock-us')">
+                  <span class="asset-type-icon">🇺🇸</span>
+                  <span class="asset-type-label">Saham<br>Global (US)</span>
+                </button>
+                <button class="asset-type-btn asset-crypto" id="assetBtn-crypto" onclick="selectAssetType('crypto')">
+                  <span class="asset-type-icon">₿</span>
+                  <span class="asset-type-label">Crypto<br>Market</span>
+                </button>
+                <button class="asset-type-btn asset-commodity" id="assetBtn-commodity" onclick="selectAssetType('commodity')">
+                  <span class="asset-type-icon">🥇</span>
+                  <span class="asset-type-label">Komoditas<br>& Forex</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Asset Type Info Banner (dynamic) -->
+            <div id="assetInfoBanner" style="padding:12px 14px; border-radius:9px; margin-bottom:16px; font-size:0.77rem; line-height:1.6; border:1px solid; transition:all 0.3s;"></div>
+
+            <div class="form-group">
+              <label class="form-label">Kode / Ticker / Nama Aset</label>
+              <input type="text" id="stockCode" class="form-input" placeholder="Contoh: BBRI, BTC, GOLD..." style="text-transform:uppercase; font-size:1rem; font-weight:700; letter-spacing:0.08em;">
+              <div id="tickerHint" style="font-size:0.7rem; color:var(--text-muted); margin-top:5px; font-family:'Space Mono',monospace;"></div>
+            </div>
+
+            <!-- AI Search Checklist (dynamic) -->
+            <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:16px;">
+              <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--text-secondary); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px;">AI Akan Otomatis Mencari:</div>
+              <div id="aiChecklist" style="display:flex; flex-direction:column; gap:7px;"></div>
+            </div>
+
+            <button class="btn-analyze" id="analyzeStockBtn" onclick="analyzeStock()">
+              <span>⚡</span> <span id="analyzeBtnText">Analisis Otomatis dengan AI</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Result Panel -->
+        <div>
+          <div class="result-panel" style="min-height:480px;">
+            <div class="result-header">
+              <span class="result-header-title" id="resultPanelTitle">🤖 Hasil Analisis Real-Time</span>
+              <span id="stockResultBadge" style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-muted);"></span>
+            </div>
+            <div class="result-body" id="stockResult">
+              <div class="placeholder-state">
+                <div class="placeholder-icon">🌐</div>
+                <div class="placeholder-text">Pilih jenis aset, masukkan kode/ticker,<br>lalu klik <strong style="color:var(--accent);">Analisis Otomatis dengan AI</strong>.<br><br><span style="font-size:0.73rem; color:var(--text-muted);">AI akan browsing internet secara real-time<br>dan menganalisis data terbaru untuk Anda.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB 2: CHART READING ===== -->
+    <div class="tab-pane" id="tabPane2">
+      <div class="section-header">
+        <div class="section-title">Baca Chart dari Screenshot</div>
+        <div class="section-desc">Upload screenshot chart trading Anda. AI akan mendeteksi pola & memprediksi arah harga.</div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-title">🖼️ Upload Chart</div>
+
+            <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+              <div class="drop-icon">📸</div>
+              <div class="drop-text">
+                <span class="drop-accent">Klik untuk upload</span> atau drag & drop<br>
+                screenshot chart Anda di sini<br>
+                <span style="font-size:0.75rem; color:var(--text-muted); margin-top:8px; display:block;">Mendukung: JPG, PNG, WEBP • Maks 10MB</span>
+              </div>
+            </div>
+
+            <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(event)">
+
+            <div id="previewWrap" style="display:none;" class="preview-wrap">
+              <img id="previewImg" src="" alt="Chart Preview">
+              <button class="preview-remove" onclick="clearImage()">✕ Hapus</button>
+            </div>
+
+            <button class="btn-analyze" id="analyzeChartBtn" onclick="analyzeChart()" style="margin-top:16px;" disabled>
+              <span>🔍</span> Baca & Analisis Chart
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="result-panel" style="height:100%; min-height:400px;">
+            <div class="result-header">
+              <span class="result-header-title">🤖 Deteksi Pola & Prediksi</span>
+              <span id="chartResultBadge" style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-muted);"></span>
+            </div>
+            <div class="result-body" id="chartResult">
+              <div class="placeholder-state">
+                <div class="placeholder-icon">🖼️</div>
+                <div class="placeholder-text">Upload screenshot chart trading<br>dan klik <strong style="color:var(--accent);">Baca & Analisis Chart</strong><br>untuk mendapatkan deteksi pola AI.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// =================== CONSTANTS ===================
+const GEMINI_MODEL = 'gemini-2.5-flash';
+const API_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const LS_KEY = 'gemini_api_key_trading';
+
+let currentImageBase64 = null;
+let currentImageMime = 'image/jpeg';
+let currentAssetType = 'stock-id';
+
+// =================== ASSET TYPE CONFIG ===================
+const ASSET_CONFIG = {
+  'stock-id': {
+    label: 'Saham Indonesia (IDX)',
+    icon: '🇮🇩',
+    color: '#0ea5e9',
+    colorBg: 'rgba(14,165,233,0.08)',
+    colorBorder: 'rgba(14,165,233,0.25)',
+    tickerHint: 'Contoh: BBRI · TLKM · BBCA · ASII · GOTO · BRMS',
+    marketLabel: 'Saham Indonesia (IDX - Bursa Efek Indonesia)',
+    banner: '📈 Saham IDX — Analisis laporan keuangan, aksi korporasi, sentimen IHSG, dan berita emiten terkini.',
+    checklist: [
+      'Berita terbaru & aksi korporasi emiten',
+      'Laporan keuangan & kinerja fundamental',
+      'Tren IHSG & sentimen sektor saham',
+      'Analisis teknikal & faktor makro ekonomi RI',
+    ],
+    btnText: 'Analisis Saham IDX',
+    resultTitle: '📊 Analisis Saham IDX Real-Time',
+    analystRole: 'Senior Stock Analyst & Fund Manager IDX berpengalaman 20+ tahun di Bursa Efek Indonesia',
+    searchContext: `Cari data dari sumber seperti IDX.co.id, Kontan, Bisnis.com, Bloomberg Indonesia, dan laporan sekuritas terkait saham`,
+    extraSearch: [
+      'berita terbaru dan aksi korporasi emiten',
+      'laporan keuangan kuartalan dan tahunan terbaru',
+      'rekomendasi analis dan target harga terkini',
+      'sentimen IHSG dan kondisi sektor terkait',
+    ],
+  },
+  'stock-us': {
+    label: 'Saham Global (US Market)',
+    icon: '🇺🇸',
+    color: '#38bdf8',
+    colorBg: 'rgba(56,189,248,0.08)',
+    colorBorder: 'rgba(56,189,248,0.25)',
+    tickerHint: 'Contoh: AAPL · NVDA · TSLA · MSFT · AMZN · META',
+    marketLabel: 'Global / Amerika Serikat (NYSE / NASDAQ)',
+    banner: '🏦 US Market — Analisis earnings, guidance perusahaan, sentimen Wall Street, dan tren makro global.',
+    checklist: [
+      'Berita earnings & guidance terbaru',
+      'Laporan keuangan & analyst rating',
+      'Sentimen Wall Street & institutional flow',
+      'Tren teknikal & kondisi makro AS (Fed, inflasi)',
+    ],
+    btnText: 'Analisis Saham US',
+    resultTitle: '📊 Analisis Saham US Real-Time',
+    analystRole: 'Senior Wall Street Analyst & Professional Trader dengan 20+ tahun pengalaman di NYSE dan NASDAQ',
+    searchContext: 'Cari data dari Bloomberg, Reuters, Yahoo Finance, CNBC, MarketWatch, SEC filings terkait saham',
+    extraSearch: [
+      'latest earnings report and guidance',
+      'analyst rating and price target updates',
+      'institutional buying and options flow',
+      'macroeconomic impact from Fed policy',
+    ],
+  },
+  'crypto': {
+    label: 'Crypto Market',
+    icon: '₿',
+    color: '#a78bfa',
+    colorBg: 'rgba(167,139,250,0.08)',
+    colorBorder: 'rgba(167,139,250,0.25)',
+    tickerHint: 'Contoh: BTC · ETH · BNB · SOL · XRP · DOGE · PEPE',
+    marketLabel: 'Crypto Market (Bitcoin, Ethereum, Altcoins)',
+    banner: '₿ Crypto — Analisis on-chain data, sentimen komunitas, berita regulasi, dan tren DeFi/NFT terkini.',
+    checklist: [
+      'Berita terbaru & regulasi crypto global',
+      'Data on-chain (whale activity, funding rate, liquidasi)',
+      'Sentimen komunitas & social media (Reddit, X/Twitter)',
+      'Makroekonomi global (inflasi, suku bunga Fed)',
+      'Katalis khusus (halving, upgrade jaringan, ETF flow)',
+    ],
+    btnText: 'Analisis Crypto dengan AI',
+    resultTitle: '₿ Analisis Crypto Real-Time',
+    analystRole: 'Professional Crypto Trader & On-Chain Analyst dengan pengalaman 10+ tahun di pasar aset digital global',
+    searchContext: 'Cari data dari CoinGecko, CoinMarketCap, Glassnode, CryptoCompare, Cointelegraph, The Block, Decrypt terkait aset crypto',
+    extraSearch: [
+      'latest crypto news and regulatory updates',
+      'on-chain metrics whale movements and exchange flows',
+      'social sentiment on Reddit and Twitter crypto communities',
+      'Bitcoin ETF institutional inflows and funding rates',
+      'network upgrade or halving event developments',
+    ],
+  },
+  'commodity': {
+    label: 'Komoditas & Forex',
+    icon: '🥇',
+    color: '#f59e0b',
+    colorBg: 'rgba(245,158,11,0.08)',
+    colorBorder: 'rgba(245,158,11,0.25)',
+    tickerHint: 'Contoh: XAU / GOLD (Emas) · OIL / WTI (Minyak) · SILVER · XAUUSD',
+    marketLabel: 'Komoditas & Forex (Emas/XAUUSD, Minyak, Perak, dll)',
+    banner: '🥇 Komoditas — Analisis harga emas, minyak, dan komoditas lainnya berdasarkan data makroekonomi global, geopolitik, dan supply-demand terkini.',
+    checklist: [
+      'Berita geopolitik & konflik global yang mempengaruhi harga',
+      'Kebijakan suku bunga The Fed & data inflasi AS',
+      'Permintaan & pasokan global (OPEC, produksi tambang)',
+      'Aliran dana institusi ke ETF Emas / Komoditas',
+      'Sentimen DXY (Dollar Index) & risk-on/off global',
+    ],
+    btnText: 'Analisis Komoditas dengan AI',
+    resultTitle: '🥇 Analisis Komoditas Real-Time',
+    analystRole: 'Professional Commodity Trader & Macro Analyst dengan 20+ tahun pengalaman di pasar emas, minyak, dan komoditas global',
+    searchContext: 'Cari data dari Bloomberg Commodities, Reuters, Kitco, Gold Price, COMEX, World Gold Council terkait komoditas',
+    extraSearch: [
+      'latest gold price news and Fed policy impact',
+      'geopolitical risk and safe haven demand',
+      'institutional ETF gold inflows and central bank buying',
+      'oil supply OPEC decisions and demand outlook',
+      'DXY dollar index trend and inflation expectations',
+    ],
+  },
+};
+
+// =================== INIT ===================
+window.addEventListener('DOMContentLoaded', () => {
+  const key = localStorage.getItem(LS_KEY);
+  if (key) showDashboard();
+  selectAssetType('stock-id');
+});
+
+// =================== GATE ===================
+function saveApiKey() {
+  const input = document.getElementById('apiKeyInput');
+  const errorEl = document.getElementById('gateError');
+  const key = input.value.trim();
+
+  if (!key) { errorEl.textContent = '⚠️ API Key tidak boleh kosong.'; errorEl.style.display = 'block'; return; }
+  if (!key.startsWith('AIza') || key.length < 35) {
+    errorEl.textContent = '⚠️ Format API Key tidak valid. Pastikan diawali dengan "AIza..." dan panjangnya benar.';
+    errorEl.style.display = 'block'; return;
+  }
+
+  errorEl.style.display = 'none';
+  localStorage.setItem(LS_KEY, key);
+  showDashboard();
+}
+
+function showDashboard() {
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('dashboard').classList.add('active');
+}
+
+function logout() {
+  if (!confirm('Hapus API Key dan kembali ke halaman login?')) return;
+  localStorage.removeItem(LS_KEY);
+  location.reload();
+}
+
+document.getElementById('apiKeyInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveApiKey(); });
+
+// =================== TABS ===================
+function switchTab(n) {
+  ['tabPane1','tabPane2'].forEach((id, i) => document.getElementById(id).classList.toggle('active', i+1 === n));
+  ['tab1Btn','tab2Btn'].forEach((id, i) => document.getElementById(id).classList.toggle('active', i+1 === n));
+}
+
+// =================== ASSET TYPE ===================
+function selectAssetType(type) {
+  currentAssetType = type;
+  const cfg = ASSET_CONFIG[type];
+
+  // Update buttons
+  Object.keys(ASSET_CONFIG).forEach(t => {
+    const btn = document.getElementById('assetBtn-' + t);
+    if (btn) btn.classList.toggle('active', t === type);
+  });
+
+  // Update banner
+  const banner = document.getElementById('assetInfoBanner');
+  banner.style.background = cfg.colorBg;
+  banner.style.borderColor = cfg.colorBorder;
+  banner.style.color = cfg.color;
+  banner.innerHTML = cfg.banner;
+
+  // Update ticker hint
+  document.getElementById('tickerHint').textContent = cfg.tickerHint;
+
+  // Update checklist
+  document.getElementById('aiChecklist').innerHTML = cfg.checklist.map(item => `
+    <div style="display:flex; align-items:center; gap:8px; font-size:0.78rem; color:var(--text-secondary);">
+      <span style="color:var(--accent-green); font-size:0.9rem; flex-shrink:0;">✓</span> ${item}
+    </div>`).join('');
+
+  // Update button text
+  document.getElementById('analyzeBtnText').textContent = cfg.btnText;
+
+  // Update result panel title
+  document.getElementById('resultPanelTitle').textContent = cfg.resultTitle;
+
+  // Clear result
+  document.getElementById('stockResult').innerHTML = `
+    <div class="placeholder-state">
+      <div class="placeholder-icon">${cfg.icon}</div>
+      <div class="placeholder-text">Masukkan kode aset & klik<br><strong style="color:var(--accent);">${cfg.btnText}</strong>.<br><br><span style="font-size:0.73rem; color:var(--text-muted);">AI akan browsing internet real-time<br>untuk menganalisis ${cfg.label}.</span></div>
+    </div>`;
+  document.getElementById('stockResultBadge').textContent = '';
+}
+
+// =================== HELPERS ===================
+function getApiKey() { return localStorage.getItem(LS_KEY) || ''; }
+
+function showError(containerId, message) {
+  document.getElementById(containerId).innerHTML = `
+    <div class="error-box fade-in">
+      <strong>❌ Terjadi Kesalahan</strong><br><br>${message}
+    </div>`;
+}
+
+// =================== BUILD DYNAMIC SYSTEM PROMPT ===================
+function buildSystemPrompt(code, cfg) {
+  const type = currentAssetType;
+
+  const baseRole = cfg.analystRole;
+
+  let specialInstructions = '';
+
+  if (type === 'crypto') {
+    specialInstructions = `
+KHUSUS CRYPTO — Gunakan Google Search untuk mencari:
+• Berita & regulasi crypto global terbaru (SEC, MiCA, ban crypto negara tertentu)
+• Data on-chain: whale wallet activity, exchange inflow/outflow, funding rate, open interest, liquidasi besar
+• Sentimen komunitas di Reddit (r/cryptocurrency, r/bitcoin), X/Twitter, dan Telegram channel populer
+• Dampak makroekonomi: kebijakan suku bunga Fed, data CPI, risk-on/risk-off
+• Katalis spesifik: Bitcoin halving countdown, upgrade jaringan (Ethereum upgrade, Layer 2 development), ETF Bitcoin inflow/outflow, listing di exchange besar
+• Dominasi Bitcoin (BTC.D) jika relevan untuk altcoin analysis`;
+  } else if (type === 'commodity') {
+    specialInstructions = `
+KHUSUS KOMODITAS — Gunakan Google Search untuk mencari:
+• Berita geopolitik terbaru yang mempengaruhi harga (konflik, sanksi, krisis energi)
+• Data makroekonomi AS & global: inflasi (CPI/PPI), kebijakan Fed (suku bunga, QE/QT), dan DXY Dollar Index
+• Supply & demand: laporan OPEC untuk minyak, data produksi tambang & cadangan untuk emas/perak
+• Aliran dana institusi: ETF gold inflow/outflow (SPDR Gold, iShares Gold), posisi spekulatif di COMEX
+• World Gold Council report, pembelian emas oleh bank sentral
+• Sentimen risk-on/risk-off global dan permintaan safe haven
+• Untuk XAUUSD/Emas: cari juga korelasi dengan yield obligasi AS (US Treasury 10Y)`;
+  } else if (type === 'stock-us') {
+    specialInstructions = `
+KHUSUS SAHAM US — Gunakan Google Search untuk mencari:
+• Laporan earnings terbaru dan guidance manajemen perusahaan
+• Analyst rating updates, price target revisions dari Goldman Sachs, Morgan Stanley, dll
+• SEC filings terbaru (10-K, 10-Q, 8-K untuk material events)
+• Institutional ownership changes dan options flow unusual activity
+• Dampak kebijakan Fed, data inflasi AS, dan kondisi ekonomi makro
+• Berita M&A, buyback saham, atau dividen terkini`;
+  } else {
+    specialInstructions = `
+KHUSUS SAHAM IDX — Gunakan Google Search untuk mencari:
+• Berita terbaru emiten dari IDX.co.id, Kontan, Bisnis.com, Bloomberg Indonesia
+• Laporan keuangan kuartalan dan tahunan terbaru (laba, pendapatan, DER, ROE)
+• Aksi korporasi: rights issue, buyback, dividen, merger & akuisisi
+• Rekomendasi analis dari sekuritas: BRI Danareksa, Mandiri Sekuritas, Mirae, dll
+• Kondisi IHSG, sentimen sektor, dan faktor makro RI (BI rate, rupiah, inflasi)
+• Kepemilikan asing (foreign flow) dan aktivitas investor institusi`;
+  }
+
+  return `Kamu adalah ${baseRole}. Kamu memiliki akses penuh ke internet dan Google Search untuk riset real-time.
+
+${specialInstructions}
+
+Setelah melakukan riset komprehensif via Google Search, berikan analisis LENGKAP dalam format JSON yang PERSIS seperti berikut (tidak ada teks apapun di luar blok JSON):
+{
+  "kode_aset": "${code}",
+  "jenis_aset": "${cfg.label}",
+  "kesimpulan_arah": "POTENSI NAIK" | "POTENSI TURUN" | "SIDEWAYS",
+  "confidence_score": <angka 0-100, berdasarkan kekuatan data yang ditemukan>,
+  "sentimen_pasar": "BULLISH" | "BEARISH" | "NETRAL",
+  "harga_terkini_info": "<informasi harga/nilai terakhir jika ditemukan, atau 'Tidak ditemukan'>",
+  "ringkasan_eksekutif": "<2-3 kalimat ringkasan kondisi aset saat ini berdasarkan data internet yang ditemukan>",
+  "alasan_berita": [
+    {
+      "judul": "<judul/tema berita/faktor/katalis>",
+      "dampak": "POSITIF" | "NEGATIF" | "NETRAL",
+      "penjelasan": "<penjelasan singkat dampaknya terhadap harga aset>"
+    }
+  ],
+  "faktor_positif": ["<faktor1>", "<faktor2>", "<faktor3>"],
+  "faktor_risiko": ["<risiko1>", "<risiko2>", "<risiko3>"],
+  "analisis_teknikal": "<deskripsi tren teknikal yang ditemukan dari data online>",
+  "outlook_jangka_pendek": "<prediksi 1-4 minggu ke depan>",
+  "saran_untuk_pemula": "<saran konkret 2-3 kalimat yang mudah dipahami investor/trader pemula>"
+}`;
+}
+
+// =================== ANALYZE ASSET ===================
+async function analyzeStock() {
+  const code = document.getElementById('stockCode').value.trim().toUpperCase();
+  if (!code) { alert('Masukkan kode aset terlebih dahulu!'); return; }
+
+  const cfg = ASSET_CONFIG[currentAssetType];
+  const btn = document.getElementById('analyzeStockBtn');
+  btn.disabled = true;
+  document.getElementById('stockResultBadge').textContent = '';
+
+  // Build step messages based on asset type
+  const spinnerSteps = {
+    'stock-id': ['🌐 Menghubungkan ke Google Search...', '📰 Mengambil berita emiten terbaru...', '📊 Membaca laporan keuangan...', '🔍 Menganalisis sentimen IHSG...', '🤖 Menyusun prediksi akhir...'],
+    'stock-us': ['🌐 Connecting to Google Search...', '📰 Fetching latest earnings data...', '📊 Reading analyst reports...', '🔍 Analyzing Wall Street sentiment...', '🤖 Compiling final prediction...'],
+    'crypto': ['🌐 Connecting to Google Search...', '₿ Fetching crypto news & regulation...', '📡 Reading on-chain data & whale activity...', '📱 Analyzing social sentiment...', '🤖 Compiling final prediction...'],
+    'commodity': ['🌐 Menghubungkan ke Google Search...', '🥇 Mengambil data harga komoditas...', '📉 Membaca data makroekonomi & DXY...', '🏦 Menganalisis aliran dana institusi...', '🤖 Menyusun prediksi akhir...'],
+  };
+
+  const steps = spinnerSteps[currentAssetType] || spinnerSteps['stock-id'];
+  let stepIdx = 0;
+
+  document.getElementById('stockResult').innerHTML = `
+    <div class="spinner-wrap">
+      <div style="position:relative; width:52px; height:52px;">
+        <div style="position:absolute; inset:0; border:3px solid var(--border); border-top-color:${cfg.color}; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
+        <div style="position:absolute; inset:6px; border:2px solid transparent; border-top-color:${cfg.colorBg.replace('0.08','0.3')}; border-radius:50%; animation:spin 1.4s linear infinite reverse;"></div>
+      </div>
+      <div id="spinnerStep" class="spinner-text">${steps[0]}</div>
+      <div style="font-size:0.7rem; color:var(--text-muted); margin-top:4px;">Harap tunggu, AI sedang browsing internet...</div>
+    </div>`;
+
+  const stepTimer = setInterval(() => {
+    stepIdx = (stepIdx + 1) % steps.length;
+    const el = document.getElementById('spinnerStep');
+    if (el) el.textContent = steps[stepIdx];
+  }, 2200);
+
+  try {
+    const key = getApiKey();
+    const url = `${API_ENDPOINT}?key=${key}`;
+    const systemPrompt = buildSystemPrompt(code, cfg);
+
+    const payload = {
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: [{
+        role: 'user',
+        parts: [{ text: `Lakukan analisis real-time untuk aset "${code}" (${cfg.label}). Gunakan Google Search untuk mencari data terbaru dan berikan hasil dalam format JSON sesuai instruksi.` }]
+      }],
+      tools: [{ google_search: {} }],
+      generationConfig: { temperature: 0.2 }
+    };
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const apiResponse = await res.json();
+    clearInterval(stepTimer);
+
+    const candidate = apiResponse?.candidates?.[0];
+    const rawText = candidate?.content?.parts?.filter(p => p.text)?.map(p => p.text)?.join('') || '';
+    if (!rawText) throw new Error('Respons AI tidak valid atau kosong.');
+
+    const groundingMeta = candidate?.groundingMetadata || null;
+    const searchChunks = groundingMeta?.groundingChunks || [];
+    const searchQueries = groundingMeta?.webSearchQueries || [];
+
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Format respons AI tidak dapat diparse. Coba ulangi analisis.');
+    const data = JSON.parse(jsonMatch[0]);
+
+    renderStockGroundedResult(code, data, searchChunks, searchQueries, cfg);
+    document.getElementById('stockResultBadge').textContent = new Date().toLocaleTimeString('id-ID');
+
+  } catch (err) {
+    clearInterval(stepTimer);
+    showError('stockResult', `<strong>${err.message}</strong><br><br>
+      Pastikan:<br>
+      • API Key valid dan aktif<br>
+      • API Key memiliki akses ke model Gemini 2.5 Flash<br>
+      • Fitur "Grounding with Google Search" tersedia di akun Anda`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// =================== RENDER RESULT ===================
+function renderStockGroundedResult(code, d, citations, searchQueries, cfg) {
+  const isNaik = d.kesimpulan_arah === 'POTENSI NAIK';
+  const isTurun = d.kesimpulan_arah === 'POTENSI TURUN';
+  const dirColor = isNaik ? 'var(--accent-green)' : isTurun ? 'var(--accent-red)' : 'var(--accent-yellow)';
+  const dirBg = isNaik ? 'rgba(34,197,94,0.07)' : isTurun ? 'rgba(239,68,68,0.07)' : 'rgba(245,158,11,0.07)';
+  const dirBorder = isNaik ? 'rgba(34,197,94,0.25)' : isTurun ? 'rgba(239,68,68,0.25)' : 'rgba(245,158,11,0.25)';
+  const dirLabel = isNaik ? '🔼 POTENSI NAIK' : isTurun ? '🔽 POTENSI TURUN' : '↔ SIDEWAYS';
+  const sinyalClass = d.sentimen_pasar === 'BULLISH' ? 'sentiment-bullish' : d.sentimen_pasar === 'BEARISH' ? 'sentiment-bearish' : 'sentiment-neutral';
+  const gradientFill = isNaik ? '#14532d,#22c55e' : isTurun ? '#7f1d1d,#ef4444' : '#78350f,#f59e0b';
+
+  // Asset type badge
+  const assetBadgeColor = cfg.color;
+  const assetBadgeBg = cfg.colorBg;
+  const assetBadgeBorder = cfg.colorBorder;
+
+  const alasanHtml = (d.alasan_berita || []).map((item, i) => {
+    const impactColor = item.dampak === 'POSITIF' ? 'var(--accent-green)' : item.dampak === 'NEGATIF' ? 'var(--accent-red)' : 'var(--accent-yellow)';
+    const impactBg = item.dampak === 'POSITIF' ? 'rgba(34,197,94,0.08)' : item.dampak === 'NEGATIF' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)';
+    const impactBorder = item.dampak === 'POSITIF' ? 'rgba(34,197,94,0.2)' : item.dampak === 'NEGATIF' ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)';
+    const impactIcon = item.dampak === 'POSITIF' ? '▲' : item.dampak === 'NEGATIF' ? '▼' : '→';
+    return `
+      <div style="padding:12px 14px; background:${impactBg}; border:1px solid ${impactBorder}; border-radius:8px; margin-bottom:8px;">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:5px;">
+          <div style="font-size:0.8rem; font-weight:700; color:var(--text-primary); line-height:1.4; flex:1;">${item.judul || 'Faktor ' + (i+1)}</div>
+          <span style="font-family:'Space Mono',monospace; font-size:0.62rem; color:${impactColor}; border:1px solid ${impactBorder}; border-radius:4px; padding:2px 7px; white-space:nowrap; flex-shrink:0;">${impactIcon} ${item.dampak}</span>
+        </div>
+        <div style="font-size:0.775rem; color:var(--text-secondary); line-height:1.6;">${item.penjelasan}</div>
+      </div>`;
+  }).join('');
+
+  const positifHtml = (d.faktor_positif || []).map(f =>
+    `<div style="display:flex; align-items:flex-start; gap:7px; font-size:0.78rem; color:var(--text-secondary); padding:5px 0; border-bottom:1px solid rgba(34,197,94,0.08);">
+      <span style="color:var(--accent-green); flex-shrink:0; margin-top:1px;">✓</span><span>${f}</span>
+    </div>`).join('');
+
+  const risikoHtml = (d.faktor_risiko || []).map(r =>
+    `<div style="display:flex; align-items:flex-start; gap:7px; font-size:0.78rem; color:var(--text-secondary); padding:5px 0; border-bottom:1px solid rgba(239,68,68,0.08);">
+      <span style="color:var(--accent-red); flex-shrink:0; margin-top:1px;">✗</span><span>${r}</span>
+    </div>`).join('');
+
+  const queriesHtml = searchQueries.length > 0
+    ? searchQueries.map(q =>
+        `<span style="display:inline-block; margin:3px; padding:3px 9px; background:rgba(14,165,233,0.08); border:1px solid rgba(14,165,233,0.15); border-radius:4px; font-size:0.68rem; font-family:'Space Mono',monospace; color:var(--accent);">🔍 ${q}</span>`
+      ).join('') : '';
+
+  let citationsHtml = '';
+  if (citations.length > 0) {
+    const seen = new Set();
+    const uniqueSources = citations.reduce((acc, chunk) => {
+      const uri = chunk?.web?.uri, title = chunk?.web?.title || uri;
+      if (uri && !seen.has(uri)) { seen.add(uri); acc.push({ uri, title }); }
+      return acc;
+    }, []);
+
+    if (uniqueSources.length > 0) {
+      citationsHtml = `
+        <div style="margin-top:20px; padding:16px; background:rgba(14,165,233,0.04); border:1px solid rgba(14,165,233,0.12); border-radius:10px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--accent); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:12px;">🔗 Sumber Referensi AI (${uniqueSources.length} sumber)</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${uniqueSources.map((src, i) => `
+              <a href="${src.uri}" target="_blank" rel="noopener noreferrer"
+                style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:7px; text-decoration:none; transition:all 0.15s;"
+                onmouseover="this.style.borderColor='rgba(14,165,233,0.4)'; this.style.background='rgba(14,165,233,0.05)';"
+                onmouseout="this.style.borderColor='var(--border)'; this.style.background='rgba(255,255,255,0.02)';">
+                <span style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--text-muted); flex-shrink:0;">[${i+1}]</span>
+                <span style="font-size:0.75rem; color:var(--accent2); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${src.title}</span>
+                <span style="font-size:0.7rem; color:var(--text-muted); flex-shrink:0;">↗</span>
+              </a>`).join('')}
+          </div>
+        </div>`;
+    }
+  }
+
+  document.getElementById('stockResult').innerHTML = `
+    <div class="fade-in">
+
+      <!-- Asset Type Tag -->
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <span style="padding:4px 12px; background:${assetBadgeBg}; border:1px solid ${assetBadgeBorder}; border-radius:6px; font-family:'Space Mono',monospace; font-size:0.65rem; color:${assetBadgeColor}; letter-spacing:0.08em; text-transform:uppercase;">${cfg.icon} ${cfg.label}</span>
+        <span style="padding:4px 12px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:6px; font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-muted);">🌐 Google Search Grounded</span>
+      </div>
+
+      <!-- Hero: Direction Verdict -->
+      <div style="padding:20px; background:${dirBg}; border:1px solid ${dirBorder}; border-radius:12px; margin-bottom:16px; text-align:center; position:relative; overflow:hidden;">
+        <div style="position:absolute; inset:0; background:radial-gradient(ellipse at 50% 0%, ${dirBg.replace('0.07','0.12')}, transparent 70%); pointer-events:none;"></div>
+        <div style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-muted); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:8px;">Kesimpulan Prediksi · Real-Time AI</div>
+        <div style="font-size:2rem; font-weight:800; color:${dirColor}; letter-spacing:0.04em; line-height:1;">${dirLabel}</div>
+        <div style="margin-top:6px; font-family:'Space Mono',monospace; font-size:0.8rem; color:var(--text-secondary);">${code} &nbsp;·&nbsp; ${d.jenis_aset || cfg.label}</div>
+        ${d.harga_terkini_info && d.harga_terkini_info !== 'Tidak ditemukan' ? `
+        <div style="margin-top:8px; display:inline-block; padding:4px 12px; background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:6px; font-size:0.75rem; color:var(--text-secondary);">💰 ${d.harga_terkini_info}</div>` : ''}
+      </div>
+
+      <!-- Confidence Score -->
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span style="font-family:'Space Mono',monospace; font-size:0.68rem; color:var(--text-secondary); letter-spacing:0.08em; text-transform:uppercase;">Confidence Score</span>
+          </div>
+          <span style="font-family:'Space Mono',monospace; font-size:1.1rem; font-weight:700; color:${dirColor};">${d.confidence_score}%</span>
+        </div>
+        <div style="height:8px; background:var(--border); border-radius:99px; overflow:hidden;">
+          <div style="height:100%; width:${d.confidence_score}%; background:linear-gradient(90deg, ${gradientFill}); border-radius:99px; box-shadow:0 0 8px ${dirColor};"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:4px;">
+          <span style="font-size:0.65rem; color:var(--text-muted);">Lemah</span>
+          <span class="sentiment-tag ${sinyalClass}" style="transform:scale(0.85); transform-origin:center;">${d.sentimen_pasar}</span>
+          <span style="font-size:0.65rem; color:var(--text-muted);">Kuat</span>
+        </div>
+      </div>
+
+      <!-- Ringkasan Eksekutif -->
+      <div style="padding:14px; background:rgba(255,255,255,0.02); border-radius:9px; border-left:3px solid ${dirColor}; margin-bottom:18px;">
+        <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--text-muted); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:7px;">📋 Ringkasan Eksekutif</div>
+        <div style="font-size:0.8rem; line-height:1.75; color:var(--text-secondary);">${d.ringkasan_eksekutif}</div>
+      </div>
+
+      <!-- Berita & Alasan -->
+      ${alasanHtml ? `
+      <div style="margin-bottom:18px;">
+        <div style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--text-primary); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px;">📰 Katalis & Faktor Penggerak</div>
+        ${alasanHtml}
+      </div>` : ''}
+
+      <!-- Positif & Risiko -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+        <div style="padding:14px; background:rgba(34,197,94,0.04); border:1px solid rgba(34,197,94,0.15); border-radius:9px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--accent-green); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px;">✅ Faktor Positif</div>
+          ${positifHtml}
+        </div>
+        <div style="padding:14px; background:rgba(239,68,68,0.04); border:1px solid rgba(239,68,68,0.15); border-radius:9px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--accent-red); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:10px;">⚠️ Faktor Risiko</div>
+          ${risikoHtml}
+        </div>
+      </div>
+
+      <!-- Teknikal + Outlook -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+        ${d.analisis_teknikal ? `
+        <div style="padding:12px; background:rgba(14,165,233,0.04); border:1px solid var(--border); border-radius:9px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:6px;">📊 Teknikal</div>
+          <div style="font-size:0.77rem; color:var(--text-secondary); line-height:1.6;">${d.analisis_teknikal}</div>
+        </div>` : ''}
+        ${d.outlook_jangka_pendek ? `
+        <div style="padding:12px; background:rgba(245,158,11,0.04); border:1px solid rgba(245,158,11,0.15); border-radius:9px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent-yellow); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:6px;">🔭 Outlook Pendek</div>
+          <div style="font-size:0.77rem; color:var(--text-secondary); line-height:1.6;">${d.outlook_jangka_pendek}</div>
+        </div>` : ''}
+      </div>
+
+      <!-- Saran Pemula -->
+      ${d.saran_untuk_pemula ? `
+      <div style="padding:14px; background:rgba(56,189,248,0.05); border:1px solid rgba(56,189,248,0.15); border-radius:9px; margin-bottom:18px;">
+        <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--accent2); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:7px;">💡 Saran untuk Pemula</div>
+        <div style="font-size:0.8rem; line-height:1.75; color:var(--text-secondary);">${d.saran_untuk_pemula}</div>
+      </div>` : ''}
+
+      <!-- Search Queries -->
+      ${queriesHtml ? `
+      <div style="margin-bottom:16px;">
+        <div style="font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--text-muted); letter-spacing:0.1em; text-transform:uppercase; margin-bottom:8px;">Query Google Search yang Digunakan AI:</div>
+        <div>${queriesHtml}</div>
+      </div>` : ''}
+
+      ${citationsHtml}
+
+      <div style="margin-top:14px; font-size:0.68rem; color:var(--text-muted); text-align:center; line-height:1.6;">
+        ⚠️ Analisis ini bersumber dari data internet real-time via Google Search Grounding.<br>Bukan saran investasi resmi. Selalu lakukan riset mandiri sebelum berinvestasi.
+      </div>
+    </div>`;
+}
+
+// =================== TAB 2: CHART READING ===================
+function handleDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('dropZone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault(); document.getElementById('dropZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) processImageFile(file);
+}
+function handleFileSelect(e) { const file = e.target.files[0]; if (file) processImageFile(file); }
+
+function processImageFile(file) {
+  if (file.size > 10 * 1024 * 1024) { alert('File terlalu besar! Maksimum 10MB.'); return; }
+  currentImageMime = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const result = e.target.result;
+    currentImageBase64 = result.split(',')[1];
+    document.getElementById('previewImg').src = result;
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('dropZone').style.display = 'none';
+    document.getElementById('analyzeChartBtn').disabled = false;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage() {
+  currentImageBase64 = null;
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('dropZone').style.display = 'block';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('analyzeChartBtn').disabled = true;
+  document.getElementById('chartResult').innerHTML = `
+    <div class="placeholder-state">
+      <div class="placeholder-icon">🖼️</div>
+      <div class="placeholder-text">Upload screenshot chart trading<br>dan klik <strong style="color:var(--accent);">Baca & Analisis Chart</strong><br>untuk mendapatkan deteksi pola AI.</div>
+    </div>`;
+}
+
+async function analyzeChart() {
+  if (!currentImageBase64) { alert('Upload screenshot chart terlebih dahulu!'); return; }
+  const btn = document.getElementById('analyzeChartBtn');
+  btn.disabled = true;
+  document.getElementById('chartResult').innerHTML = `
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+      <div class="spinner-text">AI Membaca Pola Chart...</div>
+    </div>`;
+  document.getElementById('chartResultBadge').textContent = '';
+
+  const prompt = `Kamu adalah seorang Technical Analyst profesional dengan keahlian dalam membaca chart dan pola candlestick di berbagai aset (saham, crypto, komoditas, forex). Analisis screenshot chart trading ini secara mendetail.
+
+Berikan analisis dalam format JSON yang PERSIS seperti ini (tidak ada teks lain di luar JSON):
+{
+  "prediksi_arah": "NAIK" | "TURUN" | "SIDEWAYS",
+  "probabilitas": <angka 0-100>,
+  "timeframe_estimasi": "<jangka waktu prediksi, misal: 1-3 hari, 1-2 minggu>",
+  "pola_terdeteksi": ["<pola1>", "<pola2>"],
+  "support_level": "<level support yang terlihat atau 'Tidak teridentifikasi'>",
+  "resistance_level": "<level resistance yang terlihat atau 'Tidak teridentifikasi'>",
+  "sinyal_utama": "BULLISH" | "BEARISH" | "NETRAL",
+  "indikator_terlihat": ["<indikator1 jika ada>"],
+  "analisis_detail": "<penjelasan 2-3 kalimat yang mudah dipahami pemula>",
+  "saran_entry": "<kapan dan bagaimana entry yang disarankan>",
+  "stop_loss_saran": "<perkiraan area stop loss>",
+  "catatan_penting": "<hal penting yang perlu diperhatikan dari chart ini>"
+}`;
+
+  try {
+    const key = getApiKey();
+    const url = `${API_ENDPOINT}?key=${key}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [
+          { text: prompt },
+          { inline_data: { mime_type: currentImageMime, data: currentImageBase64 } }
+        ]}],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+      })
+    });
+
+    if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
+    const apiResponse = await res.json();
+    const rawText = apiResponse?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error('Respons AI tidak valid atau kosong.');
+    const data = JSON.parse(rawText.replace(/```json|```/g, '').trim());
+    renderChartResult(data);
+    document.getElementById('chartResultBadge').textContent = new Date().toLocaleTimeString('id-ID');
+  } catch (err) {
+    showError('chartResult', `<strong>${err.message}</strong><br><br>Pastikan gambar jelas dan API Key memiliki akses multimodal.`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderChartResult(d) {
+  const dirColor = d.prediksi_arah === 'NAIK' ? 'var(--accent-green)' : d.prediksi_arah === 'TURUN' ? 'var(--accent-red)' : 'var(--accent-yellow)';
+  const directionIcon = d.prediksi_arah === 'NAIK' ? '▲' : d.prediksi_arah === 'TURUN' ? '▼' : '→';
+  const sinyalClass = d.sinyal_utama === 'BULLISH' ? 'sentiment-bullish' : d.sinyal_utama === 'BEARISH' ? 'sentiment-bearish' : 'sentiment-neutral';
+  const gradFill = d.prediksi_arah === 'NAIK' ? '#14532d, #22c55e' : d.prediksi_arah === 'TURUN' ? '#7f1d1d, #ef4444' : '#78350f, #f59e0b';
+
+  const polasHtml = (d.pola_terdeteksi || []).map(p =>
+    `<span style="display:inline-block; margin:3px; padding:4px 10px; background:rgba(14,165,233,0.1); border:1px solid rgba(14,165,233,0.2); border-radius:6px; font-size:0.75rem; color:var(--accent);">📐 ${p}</span>`).join('');
+
+  const indikatorHtml = (d.indikator_terlihat || []).map(i =>
+    `<span style="display:inline-block; margin:3px; padding:4px 10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2); border-radius:6px; font-size:0.75rem; color:var(--accent-yellow);">📈 ${i}</span>`).join('');
+
+  document.getElementById('chartResult').innerHTML = `
+    <div class="fade-in">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
+        <div>
+          <div style="font-size:0.7rem; font-family:'Space Mono',monospace; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:4px;">Prediksi Arah Harga</div>
+          <div style="font-size:2rem; font-weight:800; color:${dirColor};">${directionIcon} ${d.prediksi_arah}</div>
+          <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Est. ${d.timeframe_estimasi || 'Jangka pendek'}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="sentiment-tag ${sinyalClass}" style="margin-bottom:8px; display:inline-block;">${d.sinyal_utama}</span>
+          <div style="font-family:'Space Mono',monospace; font-size:1.5rem; font-weight:700; color:${dirColor};">${d.probabilitas}%</div>
+          <div style="font-size:0.65rem; color:var(--text-muted);">Probabilitas</div>
+        </div>
+      </div>
+
+      <div class="score-bar-wrap">
+        <div class="score-label"><span>Tingkat Keyakinan AI</span><span class="score-value" style="color:${dirColor};">${d.probabilitas}%</span></div>
+        <div class="score-bar"><div class="score-fill" style="width:${d.probabilitas}%; background:linear-gradient(90deg,${gradFill});"></div></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+        <div style="padding:12px; background:rgba(34,197,94,0.05); border:1px solid rgba(34,197,94,0.2); border-radius:8px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent-green); text-transform:uppercase; margin-bottom:4px;">🛡 Support</div>
+          <div style="font-size:0.85rem; font-weight:600;">${d.support_level || 'Tidak teridentifikasi'}</div>
+        </div>
+        <div style="padding:12px; background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.2); border-radius:8px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent-red); text-transform:uppercase; margin-bottom:4px;">🚧 Resistance</div>
+          <div style="font-size:0.85rem; font-weight:600;">${d.resistance_level || 'Tidak teridentifikasi'}</div>
+        </div>
+      </div>
+
+      ${polasHtml ? `<div style="margin-bottom:16px;"><div style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--accent); text-transform:uppercase; margin-bottom:8px;">Pola Terdeteksi</div><div>${polasHtml}</div></div>` : ''}
+      ${indikatorHtml ? `<div style="margin-bottom:16px;"><div style="font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--accent-yellow); text-transform:uppercase; margin-bottom:8px;">Indikator Terlihat</div><div>${indikatorHtml}</div></div>` : ''}
+
+      <div style="padding:14px; background:rgba(255,255,255,0.02); border-radius:8px; border-left:3px solid ${dirColor}; margin-bottom:16px;">
+        <div style="font-size:0.8rem; line-height:1.7; color:var(--text-secondary);">${d.analisis_detail}</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+        <div style="padding:12px; background:rgba(14,165,233,0.05); border:1px solid var(--border); border-radius:8px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent); text-transform:uppercase; margin-bottom:4px;">📍 Saran Entry</div>
+          <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.5;">${d.saran_entry || '-'}</div>
+        </div>
+        <div style="padding:12px; background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.15); border-radius:8px;">
+          <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent-red); text-transform:uppercase; margin-bottom:4px;">🛑 Stop Loss</div>
+          <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.5;">${d.stop_loss_saran || '-'}</div>
+        </div>
+      </div>
+
+      ${d.catatan_penting ? `
+      <div style="padding:12px; background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.2); border-radius:8px;">
+        <div style="font-family:'Space Mono',monospace; font-size:0.6rem; color:var(--accent-yellow); text-transform:uppercase; margin-bottom:4px;">⚠️ Catatan Penting</div>
+        <div style="font-size:0.78rem; color:var(--text-secondary); line-height:1.5;">${d.catatan_penting}</div>
+      </div>` : ''}
+
+      <div style="margin-top:12px; font-size:0.7rem; color:var(--text-muted); text-align:center;">
+        ⚠️ Analisis ini hanya untuk tujuan edukasi. Bukan saran investasi resmi.
+      </div>
+    </div>`;
+}
+</script>
+</body>
+</html>
